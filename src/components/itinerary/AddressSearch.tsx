@@ -11,11 +11,13 @@ import {
 type AddressSearchProps = {
   onSelect: (result: NominatimResult) => void;
   disabled?: boolean;
+  placeholder?: string;
 };
 
 export default function AddressSearch({
   onSelect,
   disabled,
+  placeholder = "Añadir parada (dirección)…",
 }: AddressSearchProps) {
   const listId = useId();
   const [query, setQuery] = useState("");
@@ -94,7 +96,7 @@ export default function AddressSearch({
           type="search"
           enterKeyHint="search"
           autoComplete="street-address"
-          placeholder="Añadir parada (dirección)…"
+          placeholder={placeholder}
           value={query}
           disabled={disabled}
           onChange={(e) => handleQueryChange(e.target.value)}

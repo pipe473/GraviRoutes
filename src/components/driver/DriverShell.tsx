@@ -6,9 +6,16 @@ import { createClient } from "@/lib/supabase/client";
 import RouteMapDynamic from "@/components/map/RouteMapDynamic";
 import SignOutButton from "@/components/auth/SignOutButton";
 import ThemeToggle from "@/components/theme/ThemeToggle";
+import LocaleToggle from "@/components/i18n/LocaleToggle";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 import OfflineBanner from "@/components/OfflineBanner";
 import RouteCompleteCard from "@/components/driver/RouteCompleteCard";
 import StopProgress from "@/components/driver/StopProgress";
+import {
+  formatApproxTimeRange,
+  formatWeekdaysLong,
+  isScheduledOn,
+} from "@/lib/schedule";
 import {
   ARRIVAL_RADIUS_M,
   haversineMeters,
@@ -45,6 +52,7 @@ function isOnline() {
 }
 
 export default function DriverShell() {
+  const { locale, t } = useLocale();
   const online = useOnlineStatus();
   const [assignment, setAssignment] = useState<AssignmentBundle | null>(null);
   const [stops, setStops] = useState<RouteStop[]>([]);
@@ -379,7 +387,7 @@ export default function DriverShell() {
   if (loading) {
     return (
       <div className="flex min-h-dvh items-center justify-center text-sm text-muted">
-        Cargando ruta…
+        {t("loadingRoute")}
       </div>
     );
   }
@@ -388,17 +396,17 @@ export default function DriverShell() {
     return (
       <div className="flex min-h-dvh flex-col">
         <OfflineBanner syncing={syncing} onRetrySync={() => void syncNow()} />
-        <header className="safe-top flex items-center justify-between border-b border-border bg-surface px-4 py-3">
+        <header className="safe-top flex items-center justify-between gap-2 border-b border-border bg-surface px-4 py-3">
           <div>
-            <h1 className="font-semibold text-foreground">Conductor</h1>
-            <p className="text-xs text-muted">Sin asignación</p>
+            <h1 className="font-semibold text-foreground">{t("driverTitle")}</h1>
+            <p className="text-xs text-muted">{t("noAssignment")}</p>
           </div>
-          <SignOutButton />
+          <div className="flex items-center gap-2">
+            <LocaleToggle />
+            <SignOutButton />
+          </div>
         </header>
-        <p className="p-6 text-sm text-muted">
-          No tienes una ruta asignada. Pide al administrador que asocie tu
-          usuario a un vehículo y una ruta.
-        </p>
+        <p className="p-6 text-sm text-muted">{t("noAssignmentBody")}</p>
       </div>
     );
   }
@@ -407,6 +415,13 @@ export default function DriverShell() {
     sortedStops.length > 0 && sortedStops.every((s) => s.status === "done");
   const isLastStop =
     !!activeStop && activeIndex >= sortedStops.length - 1 && !allDone;
+  const scheduledToday = isScheduledOn(
+    assignment.routes?.schedule_weekdays,
+  );
+  const scheduleLabel = formatWeekdaysLong(
+    assignment.routes?.schedule_weekdays,
+    locale,
+  );
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
@@ -417,10 +432,14 @@ export default function DriverShell() {
             {assignment.routes?.name ?? "Ruta"}
           </h1>
           <p className="text-xs text-muted">
-            {assignment.vehicles?.name ?? "Vehículo"}
-            {gpsOk ? " · GPS ok" : " · Esperando GPS…"}
+            {assignment.vehicles?.name ?? t("navVehicles")}
+            {assignment.routes
+              ? ` · ${formatApproxTimeRange(assignment.routes.approx_start_time, assignment.routes.approx_end_time, locale)}`
+              : ""}
+            {gpsOk ? ` · ${t("gpsOk")}` : ` · ${t("waitingGps")}`}
           </p>
         </div>
+        <LocaleToggle />
         <ThemeToggle />
         <SignOutButton />
       </header>
@@ -442,16 +461,24 @@ export default function DriverShell() {
           )}
           {!geoSupported && (
             <p className="mb-2 text-sm text-[var(--warning-fg)]">
-              Geolocalización no disponible en este dispositivo. Usa «Marcar
-              llegada manualmente».
+              {t("geoUnavailable")}
             </p>
+          )}
+
+          {!scheduledToday && !allDone && (
+            <div className="mb-3 rounded-2xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-4 py-3 text-sm text-[var(--warning-fg)]">
+              <p className="font-medium">{t("notScheduledToday")}</p>
+              <p className="mt-1 text-xs">
+                {t("notScheduledBody", { schedule: scheduleLabel })}
+              </p>
+            </div>
           )}
 
           {allDone ? (
             <RouteCompleteCard
               routeName={assignment.routes?.name}
               stopCount={sortedStops.length}
-              hint="Los tiempos se sincronizan con el admin al tener conexión."
+              hint={t("syncHint")}
             />
           ) : activeStop ? (
             <div className="flex flex-col gap-3">
@@ -466,8 +493,14 @@ export default function DriverShell() {
                   }`}
                 >
                   {isLastStop
-                    ? `Última parada · ${activeIndex + 1} / ${sortedStops.length}`
-                    : `Parada ${activeIndex + 1} / ${sortedStops.length}`}
+                    ? t("lastStop", {
+                        current: activeIndex + 1,
+                        total: sortedStops.length,
+                      })
+                    : t("stopProgress", {
+                        current: activeIndex + 1,
+                        total: sortedStops.length,
+                      })}
                 </p>
                 <h2 className="text-base font-semibold text-foreground">
                   {activeStop.label}
@@ -479,9 +512,7 @@ export default function DriverShell() {
 
               {openSession && (
                 <p className="text-sm text-muted">
-                  {isLastStop
-                    ? "En la última parada. Cuando termines el trabajo, finaliza la jornada."
-                    : "En parada. Cuando termines, continúa con la siguiente."}
+                  {isLastStop ? t("atStopLast") : t("atStopNext")}
                 </p>
               )}
 
@@ -492,7 +523,7 @@ export default function DriverShell() {
                   className="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-brand text-base font-semibold text-white active:bg-brand-hover"
                 >
                   <Play className="h-5 w-5" fill="currentColor" />
-                  {isLastStop ? "Play · Ir a última parada" : "Play · Ir a parada"}
+                  {isLastStop ? t("playGoLast") : t("playGo")}
                 </button>
               )}
 
@@ -503,7 +534,7 @@ export default function DriverShell() {
                   className="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-brand text-base font-semibold text-white active:bg-brand-hover"
                 >
                   <Play className="h-5 w-5" fill="currentColor" />
-                  Siguiente parada
+                  {t("nextStop")}
                 </button>
               )}
 
@@ -514,7 +545,7 @@ export default function DriverShell() {
                   className="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-foreground text-base font-semibold text-white"
                 >
                   <Square className="h-5 w-5" />
-                  Finalizar jornada
+                  {t("finishDay")}
                 </button>
               )}
 
@@ -550,12 +581,12 @@ export default function DriverShell() {
                   onClick={() => void markArrived(activeStop)}
                   className="min-h-12 rounded-xl border border-dashed border-brand text-sm font-medium text-brand-ink"
                 >
-                  Marcar llegada manualmente
+                  {t("markArrivedManual")}
                 </button>
               )}
             </div>
           ) : (
-            <p className="text-sm text-muted">Esta ruta no tiene paradas.</p>
+            <p className="text-sm text-muted">{t("noStops")}</p>
           )}
         </section>
       </main>

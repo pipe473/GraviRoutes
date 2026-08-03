@@ -3,14 +3,21 @@
 import { FormEvent, useCallback, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronRight, Pencil, Plus, X } from "lucide-react";
+import WeekdayPicker from "@/components/admin/WeekdayPicker";
+import { useLocale } from "@/components/i18n/LocaleProvider";
+import { routeStatusLabel } from "@/lib/i18n/dictionary";
 import { createClient } from "@/lib/supabase/client";
+import { formatApproxTimeRange, formatWeekdays } from "@/lib/schedule";
 import { useDeferredLoad } from "@/lib/useDeferredLoad";
 import type { CleaningRoute } from "@/types/route";
 
 export default function RoutesManager() {
+  const { locale, t } = useLocale();
   const [routes, setRoutes] = useState<CleaningRoute[]>([]);
   const [name, setName] = useState("");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [weekdays, setWeekdays] = useState<number[]>([]);
+  const [startTime, setStartTime] = useState("08:00");
+  const [endTime, setEndTime] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -25,7 +32,16 @@ export default function RoutesManager() {
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: false });
     if (qError) setError(qError.message);
-    else setRoutes((data as CleaningRoute[]) ?? []);
+    else {
+      setRoutes(
+        ((data as CleaningRoute[]) ?? []).map((r) => ({
+          ...r,
+          schedule_weekdays: r.schedule_weekdays ?? [],
+          approx_start_time: r.approx_start_time ?? null,
+          approx_end_time: r.approx_end_time ?? null,
+        })),
+      );
+    }
     setLoading(false);
   }, []);
 
@@ -34,18 +50,28 @@ export default function RoutesManager() {
   async function onCreate(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    if (weekdays.length === 0) {
+      setError(t("pickWeekday"));
+      return;
+    }
     const supabase = createClient();
     const { error: insertError } = await supabase.from("routes").insert({
       name: name.trim(),
       status: "draft",
       sort_order: routes.length,
-      scheduled_date: date || null,
+      scheduled_date: null,
+      schedule_weekdays: weekdays,
+      approx_start_time: startTime || null,
+      approx_end_time: endTime || null,
     });
     if (insertError) {
       setError(insertError.message);
       return;
     }
     setName("");
+    setWeekdays([]);
+    setStartTime("08:00");
+    setEndTime("");
     await load();
   }
 
@@ -65,7 +91,7 @@ export default function RoutesManager() {
     if (!editingId) return;
     const next = draftName.trim();
     if (!next) {
-      setError("El nombre no puede estar vacío");
+      setError(t("routeNameEmpty"));
       return;
     }
     setRenaming(true);
@@ -88,37 +114,57 @@ export default function RoutesManager() {
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
-      <h2 className="text-lg font-semibold text-foreground">Rutas</h2>
+      <h2 className="text-lg font-semibold text-foreground">{t("routesTitle")}</h2>
 
       <form
         onSubmit={onCreate}
-        className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-4"
+        className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4"
       >
         <input
           required
-          placeholder="Nombre de la ruta"
+          placeholder={t("routeNamePlaceholder")}
           value={name}
           onChange={(e) => setName(e.target.value)}
           className="min-h-12 rounded-xl border border-border bg-background px-3 text-base outline-none focus:border-brand"
         />
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          className="min-h-12 rounded-xl border border-border bg-background px-3 text-base outline-none focus:border-brand"
-        />
+        <WeekdayPicker value={weekdays} onChange={setWeekdays} />
+        <div className="grid grid-cols-2 gap-2">
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-muted">
+              {t("approxStart")}
+            </span>
+            <input
+              type="time"
+              required
+              value={startTime}
+              onChange={(e) => setStartTime(e.target.value)}
+              className="min-h-12 rounded-xl border border-border bg-background px-3 text-base outline-none focus:border-brand"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-muted">
+              {t("approxEnd")}
+            </span>
+            <input
+              type="time"
+              value={endTime}
+              onChange={(e) => setEndTime(e.target.value)}
+              className="min-h-12 rounded-xl border border-border bg-background px-3 text-base outline-none focus:border-brand"
+            />
+          </label>
+        </div>
         <button
           type="submit"
           className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand text-sm font-medium text-white"
         >
           <Plus className="h-4 w-4" />
-          Crear ruta
+          {t("createRoute")}
         </button>
       </form>
 
       {error && <p className="text-sm text-red-600">{error}</p>}
       {loading ? (
-        <p className="text-sm text-muted">Cargando…</p>
+        <p className="text-sm text-muted">{t("loading")}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {routes.map((route) => (
@@ -167,7 +213,13 @@ export default function RoutesManager() {
                         {route.name}
                       </p>
                       <p className="text-xs text-muted">
-                        {route.status} · {route.scheduled_date ?? "Sin fecha"}
+                        {routeStatusLabel(locale, route.status)} ·{" "}
+                        {formatWeekdays(route.schedule_weekdays, locale)} ·{" "}
+                        {formatApproxTimeRange(
+                          route.approx_start_time,
+                          route.approx_end_time,
+                          locale,
+                        )}
                       </p>
                     </div>
                     <ChevronRight className="h-5 w-5 shrink-0 text-muted" />

@@ -4,9 +4,11 @@ import { FormEvent, useCallback, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useDeferredLoad } from "@/lib/useDeferredLoad";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 import type { Vehicle } from "@/types/route";
 
 export default function VehiclesManager() {
+  const { t } = useLocale();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [name, setName] = useState("");
   const [plate, setPlate] = useState("");
@@ -54,7 +56,7 @@ export default function VehiclesManager() {
   }
 
   async function remove(id: string) {
-    if (!confirm("¿Eliminar vehículo?")) return;
+    if (!confirm(t("deleteVehicleConfirm"))) return;
     const supabase = createClient();
     const { error: delError } = await supabase
       .from("vehicles")
@@ -66,7 +68,9 @@ export default function VehiclesManager() {
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
-      <h2 className="text-lg font-semibold text-foreground">Vehículos</h2>
+      <h2 className="text-lg font-semibold text-foreground">
+        {t("vehiclesTitle")}
+      </h2>
 
       <form
         onSubmit={onCreate}
@@ -74,13 +78,13 @@ export default function VehiclesManager() {
       >
         <input
           required
-          placeholder="Nombre (ej. Furgón 1)"
+          placeholder={t("vehicleNamePlaceholder")}
           value={name}
           onChange={(e) => setName(e.target.value)}
           className="min-h-12 rounded-xl border border-border bg-background px-3 text-base outline-none focus:border-brand"
         />
         <input
-          placeholder="Matrícula (opcional)"
+          placeholder={t("plateOptional")}
           value={plate}
           onChange={(e) => setPlate(e.target.value)}
           className="min-h-12 rounded-xl border border-border bg-background px-3 text-base outline-none focus:border-brand"
@@ -90,15 +94,15 @@ export default function VehiclesManager() {
           className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand text-sm font-medium text-white active:bg-brand-hover"
         >
           <Plus className="h-4 w-4" />
-          Añadir vehículo
+          {t("addVehicle")}
         </button>
       </form>
 
       {error && <p className="text-sm text-red-600">{error}</p>}
       {loading ? (
-        <p className="text-sm text-muted">Cargando…</p>
+        <p className="text-sm text-muted">{t("loading")}</p>
       ) : vehicles.length === 0 ? (
-        <p className="text-sm text-muted">No hay vehículos todavía.</p>
+        <p className="text-sm text-muted">{t("noVehicles")}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {vehicles.map((v) => (
@@ -109,8 +113,8 @@ export default function VehiclesManager() {
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-foreground">{v.name}</p>
                 <p className="text-xs text-muted">
-                  {v.plate || "Sin matrícula"} ·{" "}
-                  {v.active ? "Activo" : "Inactivo"}
+                  {v.plate || t("noPlate")} ·{" "}
+                  {v.active ? t("vehicleActive") : t("vehicleInactive")}
                 </p>
               </div>
               <button
@@ -118,7 +122,7 @@ export default function VehiclesManager() {
                 onClick={() => toggleActive(v)}
                 className="min-h-11 rounded-xl border border-border px-3 text-sm"
               >
-                {v.active ? "Desactivar" : "Activar"}
+                {v.active ? t("deactivate") : t("activate")}
               </button>
               <button
                 type="button"

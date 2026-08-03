@@ -2,34 +2,39 @@
 
 import SignOutButton from "@/components/auth/SignOutButton";
 import ThemeToggle from "@/components/theme/ThemeToggle";
+import LocaleToggle from "@/components/i18n/LocaleToggle";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 import Link from "next/link";
 import { LayoutDashboard, Truck, Users, Route, Timer } from "lucide-react";
-
-const links = [
-  { href: "/admin", label: "Panel", icon: LayoutDashboard },
-  { href: "/admin/vehicles", label: "Vehículos", icon: Truck },
-  { href: "/admin/drivers", label: "Conductores", icon: Users },
-  { href: "/admin/routes", label: "Rutas", icon: Route },
-  { href: "/admin/sessions", label: "Tiempos", icon: Timer },
-];
 
 export default function AdminLayoutClient({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const { t } = useLocale();
+
+  const links = [
+    { href: "/admin", label: t("navPanel"), icon: LayoutDashboard },
+    { href: "/admin/vehicles", label: t("navVehicles"), icon: Truck },
+    { href: "/admin/drivers", label: t("navDrivers"), icon: Users },
+    { href: "/admin/routes", label: t("navRoutes"), icon: Route },
+    { href: "/admin/sessions", label: t("navSessions"), icon: Timer },
+  ];
+
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <header className="gravi-header safe-top z-20">
         <div className="flex items-center gap-2 px-3 py-2">
           <div className="min-w-0 flex-1">
             <p className="text-xs font-medium uppercase tracking-wide text-brand">
-              Super usuario
+              {t("adminBadge")}
             </p>
             <h1 className="truncate text-base font-semibold text-foreground">
-              GraviRoutes Admin
+              {t("adminTitle")}
             </h1>
           </div>
+          <LocaleToggle />
           <ThemeToggle />
           <SignOutButton />
         </div>

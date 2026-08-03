@@ -25,6 +25,12 @@ export type CleaningRoute = {
   status: RouteStatus;
   sort_order: number;
   scheduled_date: string | null;
+  /** ISO 1=Lunes … 7=Domingo. Vacío = sin restricción semanal */
+  schedule_weekdays: number[];
+  /** HH:MM:SS o HH:MM — hora aprox. de inicio */
+  approx_start_time: string | null;
+  /** HH:MM:SS o HH:MM — hora aprox. de fin (opcional) */
+  approx_end_time: string | null;
   created_at: string;
 };
 

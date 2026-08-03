@@ -14,7 +14,15 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import AddressSearch from "@/components/itinerary/AddressSearch";
+import WeekdayPicker from "@/components/admin/WeekdayPicker";
+import { useLocale } from "@/components/i18n/LocaleProvider";
+import { routeStatusLabel } from "@/lib/i18n/dictionary";
 import { shortLabel, type NominatimResult } from "@/lib/nominatim";
+import {
+  formatApproxTimeRange,
+  formatWeekdaysLong,
+  toTimeInputValue,
+} from "@/lib/schedule";
 import { useDeferredLoad } from "@/lib/useDeferredLoad";
 import {
   formatOptimizeSummary,
@@ -32,6 +40,7 @@ import type {
 type Props = { routeId: string };
 
 export default function RouteEditor({ routeId }: Props) {
+  const { locale, t } = useLocale();
   const [route, setRoute] = useState<CleaningRoute | null>(null);
   const [stops, setStops] = useState<RouteStop[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -74,7 +83,17 @@ export default function RouteEditor({ routeId }: Props) {
     ]);
 
     if (routeRes.error) setError(routeRes.error.message);
-    setRoute((routeRes.data as CleaningRoute) ?? null);
+    const loaded = routeRes.data as CleaningRoute | null;
+    setRoute(
+      loaded
+        ? {
+            ...loaded,
+            schedule_weekdays: loaded.schedule_weekdays ?? [],
+            approx_start_time: loaded.approx_start_time ?? null,
+            approx_end_time: loaded.approx_end_time ?? null,
+          }
+        : null,
+    );
     setStops((stopsRes.data as RouteStop[]) ?? []);
     setVehicles((vehiclesRes.data as Vehicle[]) ?? []);
     setDrivers((driversRes.data as Profile[]) ?? []);
@@ -175,11 +194,51 @@ export default function RouteEditor({ routeId }: Props) {
     await load();
   }
 
+  async function saveWeekdays(next: number[]) {
+    if (next.length === 0) {
+      setError(t("pickWeekday"));
+      return;
+    }
+    setError(null);
+    setRoute((prev) =>
+      prev ? { ...prev, schedule_weekdays: next } : prev,
+    );
+    const supabase = createClient();
+    const { error: updateError } = await supabase
+      .from("routes")
+      .update({ schedule_weekdays: next })
+      .eq("id", routeId);
+    if (updateError) {
+      setError(updateError.message);
+      await load();
+    }
+  }
+
+  async function saveApproxTimes(start: string, end: string) {
+    setError(null);
+    const approx_start_time = start || null;
+    const approx_end_time = end || null;
+    setRoute((prev) =>
+      prev
+        ? { ...prev, approx_start_time, approx_end_time }
+        : prev,
+    );
+    const supabase = createClient();
+    const { error: updateError } = await supabase
+      .from("routes")
+      .update({ approx_start_time, approx_end_time })
+      .eq("id", routeId);
+    if (updateError) {
+      setError(updateError.message);
+      await load();
+    }
+  }
+
   async function saveRouteName(e: FormEvent) {
     e.preventDefault();
     const next = draftName.trim();
     if (!next) {
-      setError("El nombre no puede estar vacío");
+      setError(t("routeNameEmpty"));
       return;
     }
     setRenaming(true);
@@ -200,7 +259,7 @@ export default function RouteEditor({ routeId }: Props) {
 
   async function saveAssignment() {
     if (!vehicleId || !driverId) {
-      setError("Selecciona vehículo y conductor");
+      setError(t("pickVehicleDriver"));
       return;
     }
     setSaving(true);
@@ -236,7 +295,7 @@ export default function RouteEditor({ routeId }: Props) {
   if (!route) {
     return (
       <div className="p-4 text-sm text-muted">
-        {error ?? "Cargando ruta…"}
+        {error ?? t("loadingRoute")}
       </div>
     );
   }
@@ -248,7 +307,7 @@ export default function RouteEditor({ routeId }: Props) {
         className="inline-flex min-h-11 w-fit items-center gap-2 text-sm text-muted"
       >
         <ArrowLeft className="h-4 w-4" />
-        Volver
+        {t("back")}
       </Link>
 
       <div>
@@ -290,7 +349,7 @@ export default function RouteEditor({ routeId }: Props) {
                 setDraftName(route.name);
                 setEditingName(true);
               }}
-              aria-label="Renombrar ruta"
+              aria-label={t("renameRoute")}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-background hover:text-foreground"
             >
               <Pencil className="h-4 w-4" />
@@ -298,9 +357,70 @@ export default function RouteEditor({ routeId }: Props) {
           </div>
         )}
         <p className="mt-1 text-xs text-muted">
-          {route.scheduled_date ?? "Sin fecha"} · estado {route.status}
+          {formatWeekdaysLong(route.schedule_weekdays, locale)} ·{" "}
+          {formatApproxTimeRange(
+            route.approx_start_time,
+            route.approx_end_time,
+            locale,
+          )}{" "}
+          · {t("statusLabel")} {routeStatusLabel(locale, route.status)}
         </p>
       </div>
+
+      <section className="rounded-2xl border border-border bg-surface p-4">
+        <WeekdayPicker
+          value={route.schedule_weekdays ?? []}
+          onChange={(next) => void saveWeekdays(next)}
+        />
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-muted">
+              {t("approxStart")}
+            </span>
+            <input
+              type="time"
+              value={toTimeInputValue(route.approx_start_time)}
+              onBlur={(e) =>
+                void saveApproxTimes(
+                  e.target.value,
+                  toTimeInputValue(route.approx_end_time),
+                )
+              }
+              onChange={(e) =>
+                setRoute((prev) =>
+                  prev
+                    ? { ...prev, approx_start_time: e.target.value || null }
+                    : prev,
+                )
+              }
+              className="min-h-12 rounded-xl border border-border bg-background px-3 text-base outline-none focus:border-brand"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-muted">
+              {t("approxEndShort")}
+            </span>
+            <input
+              type="time"
+              value={toTimeInputValue(route.approx_end_time)}
+              onBlur={(e) =>
+                void saveApproxTimes(
+                  toTimeInputValue(route.approx_start_time),
+                  e.target.value,
+                )
+              }
+              onChange={(e) =>
+                setRoute((prev) =>
+                  prev
+                    ? { ...prev, approx_end_time: e.target.value || null }
+                    : prev,
+                )
+              }
+              className="min-h-12 rounded-xl border border-border bg-background px-3 text-base outline-none focus:border-brand"
+            />
+          </label>
+        </div>
+      </section>
 
       <div className="flex flex-wrap gap-2">
         {(["draft", "active", "done"] as RouteStatus[]).map((s) => (
@@ -314,14 +434,14 @@ export default function RouteEditor({ routeId }: Props) {
                 : "border border-border bg-surface text-foreground/80"
             }`}
           >
-            {s}
+            {routeStatusLabel(locale, s)}
           </button>
         ))}
       </div>
 
       <section className="rounded-2xl border border-border bg-surface p-4">
         <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">
-          Asignación
+          {t("assignment")}
         </h3>
         <div className="flex flex-col gap-2">
           <select
@@ -329,7 +449,7 @@ export default function RouteEditor({ routeId }: Props) {
             onChange={(e) => setVehicleId(e.target.value)}
             className="min-h-12 rounded-xl border border-border bg-background px-3 text-base"
           >
-            <option value="">Vehículo…</option>
+            <option value="">{t("vehiclePlaceholder")}</option>
             {vehicles.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name}
@@ -342,7 +462,7 @@ export default function RouteEditor({ routeId }: Props) {
             onChange={(e) => setDriverId(e.target.value)}
             className="min-h-12 rounded-xl border border-border bg-background px-3 text-base"
           >
-            <option value="">Conductor…</option>
+            <option value="">{t("driverPlaceholder")}</option>
             {drivers.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.display_name || d.id.slice(0, 8)}
@@ -351,9 +471,9 @@ export default function RouteEditor({ routeId }: Props) {
           </select>
           {drivers.length === 0 && (
             <p className="text-xs text-[var(--warning-fg)]">
-              No hay conductores.{" "}
+              {t("noDrivers")}{" "}
               <Link href="/admin/drivers" className="font-medium underline">
-                Añádelos en Conductores
+                {t("addInDrivers")}
               </Link>
               .
             </p>
@@ -364,7 +484,7 @@ export default function RouteEditor({ routeId }: Props) {
             onClick={() => void saveAssignment()}
             className="min-h-12 rounded-xl bg-brand text-sm font-medium text-white disabled:opacity-60"
           >
-            {saving ? "Guardando…" : "Guardar asignación"}
+            {saving ? t("saving") : t("saveAssignment")}
           </button>
         </div>
       </section>
@@ -372,7 +492,7 @@ export default function RouteEditor({ routeId }: Props) {
       <section className="rounded-2xl border border-border bg-surface p-4">
         <div className="mb-3 flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold uppercase tracking-wide text-muted">
-            Paradas
+            {t("stops")}
           </h3>
           <button
             type="button"
@@ -381,14 +501,14 @@ export default function RouteEditor({ routeId }: Props) {
             className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand px-3 text-sm font-medium text-white disabled:opacity-50"
           >
             <Sparkles className="h-4 w-4" />
-            {optimizing ? "Optimizando…" : "Optimizar orden"}
+            {optimizing ? t("optimizing") : t("optimizeOrder")}
           </button>
         </div>
-        <p className="mb-3 text-xs text-muted">
-          Reordena las paradas para reducir desplazamientos (OSRM / OpenStreetMap,
-          sin APIs de pago).
-        </p>
-        <AddressSearch onSelect={addStop} />
+        <p className="mb-3 text-xs text-muted">{t("optimizeHint")}</p>
+        <AddressSearch
+          onSelect={addStop}
+          placeholder={t("addStopPlaceholder")}
+        />
         {optimizeInfo && (
           <p className="mt-3 rounded-xl bg-brand-soft px-3 py-2 text-sm text-brand-ink">
             {optimizeInfo}

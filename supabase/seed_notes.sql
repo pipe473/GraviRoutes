@@ -4,6 +4,8 @@
 -- Ejecutar migraciones en SQL Editor (en orden):
 -- 1) 20260729120000_init.sql
 -- 2) 20260803120000_driver_finish_route.sql
+-- 3) 20260803160000_route_schedule_weekdays.sql
+-- 4) 20260803163000_route_approx_times.sql
 
 -- Los conductores se crean desde la app (Admin → Conductores) con service role.
 -- Alternativa manual: crear usuario en Auth y:

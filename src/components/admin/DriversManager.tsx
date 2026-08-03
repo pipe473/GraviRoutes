@@ -4,9 +4,11 @@ import { FormEvent, useCallback, useState } from "react";
 import { Check, Pencil, Plus, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useDeferredLoad } from "@/lib/useDeferredLoad";
+import { useLocale } from "@/components/i18n/LocaleProvider";
 import type { Profile } from "@/types/route";
 
 export default function DriversManager() {
+  const { t } = useLocale();
   const [drivers, setDrivers] = useState<Profile[]>([]);
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
@@ -55,10 +57,10 @@ export default function DriversManager() {
       setDisplayName("");
       setEmail("");
       setPassword("");
-      setInfo("Conductor creado. Ya puede iniciar sesión con ese email.");
+      setInfo(t("driverCreated"));
       await load();
     } catch {
-      setError("Error de red al crear el conductor");
+      setError(t("loadRouteError"));
     } finally {
       setSaving(false);
     }
@@ -94,11 +96,10 @@ export default function DriversManager() {
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
       <div>
-        <h2 className="text-lg font-semibold text-foreground">Conductores</h2>
-        <p className="mt-1 text-sm text-muted">
-          Aquí das de alta a quien conducirá las rutas. Luego asígnalos en el
-          detalle de cada ruta.
-        </p>
+        <h2 className="text-lg font-semibold text-foreground">
+          {t("driversTitle")}
+        </h2>
+        <p className="mt-1 text-sm text-muted">{t("driversHint")}</p>
       </div>
 
       <form
@@ -107,7 +108,7 @@ export default function DriversManager() {
       >
         <input
           required
-          placeholder="Nombre visible"
+          placeholder={t("displayName")}
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
           className="min-h-12 rounded-xl border border-border bg-background px-3 text-base outline-none focus:border-brand"
@@ -115,7 +116,7 @@ export default function DriversManager() {
         <input
           required
           type="email"
-          placeholder="Email (login)"
+          placeholder={t("emailLogin")}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           className="min-h-12 rounded-xl border border-border bg-background px-3 text-base outline-none focus:border-brand"
@@ -124,7 +125,7 @@ export default function DriversManager() {
           required
           type="password"
           minLength={6}
-          placeholder="Contraseña temporal"
+          placeholder={t("tempPassword")}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           className="min-h-12 rounded-xl border border-border bg-background px-3 text-base outline-none focus:border-brand"
@@ -135,7 +136,7 @@ export default function DriversManager() {
           className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand text-sm font-medium text-white disabled:opacity-60"
         >
           <Plus className="h-4 w-4" />
-          {saving ? "Creando…" : "Añadir conductor"}
+          {saving ? t("creating") : t("addDriver")}
         </button>
       </form>
 
@@ -143,11 +144,10 @@ export default function DriversManager() {
       {info && <p className="text-sm text-brand-ink">{info}</p>}
 
       {loading ? (
-        <p className="text-sm text-muted">Cargando…</p>
+        <p className="text-sm text-muted">{t("loading")}</p>
       ) : drivers.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-sm text-muted">
-          Todavía no hay conductores. Añade el primero con el formulario de
-          arriba.
+          {t("noDriversYet")}
         </p>
       ) : (
         <ul className="flex flex-col gap-2">
@@ -188,7 +188,7 @@ export default function DriversManager() {
                 <div className="flex items-center gap-2">
                   <div className="min-w-0 flex-1 py-1">
                     <p className="font-medium text-foreground">
-                      {d.display_name || "Sin nombre"}
+                      {d.display_name || t("noName")}
                     </p>
                     <p className="truncate text-xs text-muted">{d.id}</p>
                   </div>
