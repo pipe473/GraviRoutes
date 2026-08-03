@@ -4,7 +4,6 @@ import { FormEvent, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
-import { setDemoRole, type DemoRole } from "@/lib/demo/mode";
 import ThemeToggle from "@/components/theme/ThemeToggle";
 
 export default function LoginForm() {
@@ -17,32 +16,15 @@ export default function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  function enterDemo(role: DemoRole) {
-    setDemoRole(role);
-    router.replace(role === "admin" ? "/admin" : "/driver");
-  }
-
   if (!isSupabaseConfigured()) {
     return (
-      <div className="flex flex-col gap-3">
-        <div className="rounded-2xl border border-[var(--warning-border)] bg-[var(--warning-bg)] p-3 text-sm text-[var(--warning-fg)]">
-          Sin Supabase configurado: usa el <strong>modo demo</strong> para
-          probar el flujo en local.
-        </div>
-        <button
-          type="button"
-          onClick={() => enterDemo("admin")}
-          className="gravi-btn-primary min-h-12 rounded-2xl text-base font-medium"
-        >
-          Entrar como Admin (demo)
-        </button>
-        <button
-          type="button"
-          onClick={() => enterDemo("driver")}
-          className="gravi-btn-ghost min-h-12 rounded-2xl text-base font-medium"
-        >
-          Entrar como Conductor (demo)
-        </button>
+      <div className="rounded-2xl border border-[var(--warning-border)] bg-[var(--warning-bg)] p-4 text-sm text-[var(--warning-fg)]">
+        <p className="font-medium">Supabase no configurado</p>
+        <p className="mt-2">
+          Copia <code className="font-mono text-xs">.env.local.example</code> a{" "}
+          <code className="font-mono text-xs">.env.local</code>, rellena URL,
+          anon key y service role, y reinicia el servidor. Guía en el README.
+        </p>
       </div>
     );
   }

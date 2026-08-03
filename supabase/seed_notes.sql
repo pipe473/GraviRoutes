@@ -1,5 +1,10 @@
--- After creating users in Auth, promote one to admin:
+-- Tras crear el primer usuario en Authentication → Users, promueve a admin:
 -- update public.profiles set role = 'admin', display_name = 'Admin' where id = '<user-uuid>';
 
--- Or set role at signup via user metadata:
--- { "role": "admin", "display_name": "Admin" }
+-- Ejecutar migraciones en SQL Editor (en orden):
+-- 1) 20260729120000_init.sql
+-- 2) 20260803120000_driver_finish_route.sql
+
+-- Los conductores se crean desde la app (Admin → Conductores) con service role.
+-- Alternativa manual: crear usuario en Auth y:
+-- update public.profiles set role = 'driver', display_name = 'Nombre' where id = '<uuid>';

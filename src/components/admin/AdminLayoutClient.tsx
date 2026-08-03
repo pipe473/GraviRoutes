@@ -1,7 +1,5 @@
 "use client";
 
-import { isDemoMode } from "@/lib/demo/mode";
-import DemoAdminApp from "@/components/demo/DemoAdminApp";
 import SignOutButton from "@/components/auth/SignOutButton";
 import ThemeToggle from "@/components/theme/ThemeToggle";
 import Link from "next/link";
@@ -20,10 +18,6 @@ export default function AdminLayoutClient({
 }: {
   children: React.ReactNode;
 }) {
-  if (isDemoMode()) {
-    return <DemoAdminApp />;
-  }
-
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <header className="gravi-header safe-top z-20">

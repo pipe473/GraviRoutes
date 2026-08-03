@@ -1,6 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { DEMO_COOKIE } from "@/lib/demo/mode";
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -12,29 +11,13 @@ export async function updateSession(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-  // Modo demo local (sin Supabase)
   if (!url || !key) {
-    const demoRole = request.cookies.get(DEMO_COOKIE)?.value;
-
-    if (isProtected && !demoRole) {
+    if (isProtected) {
       const redirectUrl = request.nextUrl.clone();
       redirectUrl.pathname = "/login";
       redirectUrl.searchParams.set("next", path);
       return NextResponse.redirect(redirectUrl);
     }
-
-    if (isAuthPage && demoRole) {
-      const redirectUrl = request.nextUrl.clone();
-      redirectUrl.pathname = demoRole === "admin" ? "/admin" : "/driver";
-      return NextResponse.redirect(redirectUrl);
-    }
-
-    if (path.startsWith("/admin") && demoRole === "driver") {
-      const redirectUrl = request.nextUrl.clone();
-      redirectUrl.pathname = "/driver";
-      return NextResponse.redirect(redirectUrl);
-    }
-
     return supabaseResponse;
   }
 
