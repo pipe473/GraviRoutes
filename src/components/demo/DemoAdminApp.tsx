@@ -1,17 +1,21 @@
 "use client";
 
-import { useSyncExternalStore, useState } from "react";
+import { useSyncExternalStore, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Check,
   LayoutDashboard,
   LogOut,
+  Pencil,
   Plus,
   Route,
   Sparkles,
   Timer,
   Trash2,
   Truck,
+  Users,
+  X,
 } from "lucide-react";
 import RouteMapDynamic from "@/components/map/RouteMapDynamic";
 import ThemeToggle from "@/components/theme/ThemeToggle";
@@ -37,6 +41,7 @@ import { routeStopToStop, type RouteStatus } from "@/types/route";
 const links = [
   { href: "/admin", label: "Panel", icon: LayoutDashboard },
   { href: "/admin/vehicles", label: "Vehículos", icon: Truck },
+  { href: "/admin/drivers", label: "Conductores", icon: Users },
   { href: "/admin/routes", label: "Rutas", icon: Route },
   { href: "/admin/sessions", label: "Tiempos", icon: Timer },
 ];
@@ -118,6 +123,9 @@ export default function DemoAdminApp() {
         {pathname === "/admin" && <DemoPanel store={store} />}
         {pathname.startsWith("/admin/vehicles") && (
           <DemoVehicles store={store} />
+        )}
+        {pathname.startsWith("/admin/drivers") && (
+          <DemoDrivers store={store} />
         )}
         {pathname === "/admin/routes" && <DemoRoutes store={store} />}
         {pathname.startsWith("/admin/routes/") &&
@@ -288,8 +296,185 @@ function DemoVehicles({ store }: { store: DemoStore }) {
   );
 }
 
+function DemoDrivers({ store }: { store: DemoStore }) {
+  const [displayName, setDisplayName] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftName, setDraftName] = useState("");
+
+  const drivers = store.profiles.filter((p) => p.role === "driver");
+
+  function saveRename(e: FormEvent) {
+    e.preventDefault();
+    if (!editingId) return;
+    const next = draftName.trim();
+    if (!next) return;
+    updateDemoStore((prev) => ({
+      ...prev,
+      profiles: prev.profiles.map((p) =>
+        p.id === editingId ? { ...p, display_name: next } : p,
+      ),
+    }));
+    setEditingId(null);
+    setDraftName("");
+  }
+
+  return (
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
+      <div>
+        <h2 className="text-lg font-semibold">Conductores</h2>
+        <p className="mt-1 text-sm text-muted">
+          Da de alta a los conductores aquí. Después asígnalos en el detalle de
+          cada ruta (selector Conductor).
+        </p>
+      </div>
+      <form
+        className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const name = displayName.trim();
+          if (!name) return;
+          updateDemoStore((prev) => ({
+            ...prev,
+            profiles: [
+              {
+                id: crypto.randomUUID(),
+                role: "driver",
+                display_name: name,
+                created_at: new Date().toISOString(),
+              },
+              ...prev.profiles,
+            ],
+          }));
+          setDisplayName("");
+        }}
+      >
+        <input
+          required
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
+          placeholder="Nombre del conductor"
+          className="min-h-12 rounded-xl border border-border bg-background px-3"
+        />
+        <button
+          type="submit"
+          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand text-white"
+        >
+          <Plus className="h-4 w-4" /> Añadir conductor
+        </button>
+      </form>
+      {drivers.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-sm text-muted">
+          No hay conductores. Añade el primero con el formulario.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {drivers.map((d) => (
+            <li
+              key={d.id}
+              className="rounded-2xl border border-border bg-surface px-3 py-2"
+            >
+              {editingId === d.id ? (
+                <form
+                  onSubmit={saveRename}
+                  className="flex min-h-12 items-center gap-2"
+                >
+                  <input
+                    autoFocus
+                    required
+                    value={draftName}
+                    onChange={(e) => setDraftName(e.target.value)}
+                    className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3"
+                  />
+                  <button
+                    type="submit"
+                    aria-label="Guardar"
+                    className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand text-white"
+                  >
+                    <Check className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingId(null)}
+                    aria-label="Cancelar"
+                    className="flex h-11 w-11 items-center justify-center rounded-xl border border-border text-muted"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </form>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <p className="min-w-0 flex-1 font-medium">{d.display_name}</p>
+                  <button
+                    type="button"
+                    aria-label="Renombrar"
+                    onClick={() => {
+                      setEditingId(d.id);
+                      setDraftName(d.display_name);
+                    }}
+                    className="flex h-11 w-11 items-center justify-center rounded-xl text-muted"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Eliminar"
+                    onClick={() => {
+                      const assigned = store.assignments.some(
+                        (a) => a.driver_id === d.id,
+                      );
+                      if (assigned) {
+                        alert(
+                          "Este conductor tiene rutas asignadas. Cambia la asignación antes de eliminarlo.",
+                        );
+                        return;
+                      }
+                      updateDemoStore((prev) => ({
+                        ...prev,
+                        profiles: prev.profiles.filter((p) => p.id !== d.id),
+                      }));
+                    }}
+                    className="flex h-11 w-11 items-center justify-center rounded-xl text-red-600"
+                  >
+                    <Trash2 className="h-5 w-5" />
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function DemoRoutes({ store }: { store: DemoStore }) {
   const [name, setName] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftName, setDraftName] = useState("");
+
+  function startRename(routeId: string, current: string) {
+    setEditingId(routeId);
+    setDraftName(current);
+  }
+
+  function cancelRename() {
+    setEditingId(null);
+    setDraftName("");
+  }
+
+  function saveRename(e: FormEvent) {
+    e.preventDefault();
+    if (!editingId) return;
+    const next = draftName.trim();
+    if (!next) return;
+    updateDemoStore((prev) => ({
+      ...prev,
+      routes: prev.routes.map((r) =>
+        r.id === editingId ? { ...r, name: next } : r,
+      ),
+    }));
+    cancelRename();
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
@@ -332,14 +517,60 @@ function DemoRoutes({ store }: { store: DemoStore }) {
       </form>
       <ul className="flex flex-col gap-2">
         {store.routes.map((r) => (
-          <li key={r.id}>
-            <Link
-              href={`/admin/routes/${r.id}`}
-              className="flex min-h-14 items-center rounded-2xl border border-border bg-surface px-4 font-medium"
-            >
-              {r.name}
-              <span className="ml-auto text-xs text-muted">{r.status}</span>
-            </Link>
+          <li
+            key={r.id}
+            className="rounded-2xl border border-border bg-surface"
+          >
+            {editingId === r.id ? (
+              <form
+                onSubmit={saveRename}
+                className="flex min-h-14 items-center gap-2 px-3 py-2"
+              >
+                <input
+                  autoFocus
+                  required
+                  value={draftName}
+                  onChange={(e) => setDraftName(e.target.value)}
+                  aria-label="Nuevo nombre de la ruta"
+                  className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-base"
+                />
+                <button
+                  type="submit"
+                  aria-label="Guardar nombre"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-white"
+                >
+                  <Check className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={cancelRename}
+                  aria-label="Cancelar"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border text-muted"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </form>
+            ) : (
+              <div className="flex min-h-14 items-center gap-1 pr-2">
+                <Link
+                  href={`/admin/routes/${r.id}`}
+                  className="flex min-h-14 min-w-0 flex-1 items-center px-4 font-medium"
+                >
+                  <span className="truncate">{r.name}</span>
+                  <span className="ml-auto shrink-0 pl-2 text-xs font-normal text-muted">
+                    {r.status}
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => startRename(r.id, r.name)}
+                  aria-label={`Renombrar ${r.name}`}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted"
+                >
+                  <Pencil className="h-4 w-4" />
+                </button>
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -363,9 +594,24 @@ function DemoRouteDetail({
   const [driverId, setDriverId] = useState(assignment?.driver_id ?? "");
   const [optimizing, setOptimizing] = useState(false);
   const [optimizeInfo, setOptimizeInfo] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState(false);
+  const [draftName, setDraftName] = useState("");
 
   if (!route) {
     return <p className="p-4 text-sm text-muted">Ruta no encontrada</p>;
+  }
+
+  function saveRouteName(e: FormEvent) {
+    e.preventDefault();
+    const next = draftName.trim();
+    if (!next) return;
+    updateDemoStore((prev) => ({
+      ...prev,
+      routes: prev.routes.map((r) =>
+        r.id === routeId ? { ...r, name: next } : r,
+      ),
+    }));
+    setEditingName(false);
   }
 
   function addStop(result: NominatimResult) {
@@ -419,7 +665,48 @@ function DemoRouteDetail({
       <Link href="/admin/routes" className="text-sm text-muted">
         ← Volver
       </Link>
-      <h2 className="text-lg font-semibold">{route.name}</h2>
+      {editingName ? (
+        <form onSubmit={saveRouteName} className="flex items-center gap-2">
+          <input
+            autoFocus
+            required
+            value={draftName}
+            onChange={(e) => setDraftName(e.target.value)}
+            aria-label="Nombre de la ruta"
+            className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-lg font-semibold"
+          />
+          <button
+            type="submit"
+            aria-label="Guardar nombre"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-white"
+          >
+            <Check className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditingName(false)}
+            aria-label="Cancelar"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border text-muted"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </form>
+      ) : (
+        <div className="flex items-center gap-2">
+          <h2 className="min-w-0 flex-1 text-lg font-semibold">{route.name}</h2>
+          <button
+            type="button"
+            onClick={() => {
+              setDraftName(route.name);
+              setEditingName(true);
+            }}
+            aria-label="Renombrar ruta"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted"
+          >
+            <Pencil className="h-4 w-4" />
+          </button>
+        </div>
+      )}
       <div className="flex gap-2">
         {(["draft", "active", "done"] as RouteStatus[]).map((s) => (
           <button
@@ -474,6 +761,15 @@ function DemoRouteDetail({
               </option>
             ))}
         </select>
+        {store.profiles.filter((p) => p.role === "driver").length === 0 && (
+          <p className="mb-2 text-xs text-[var(--warning-fg)]">
+            No hay conductores.{" "}
+            <Link href="/admin/drivers" className="font-medium underline">
+              Añádelos en Conductores
+            </Link>
+            .
+          </p>
+        )}
         <button
           type="button"
           className="min-h-12 w-full rounded-xl bg-brand text-white"

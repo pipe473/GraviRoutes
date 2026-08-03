@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Plus } from "lucide-react";
+import { Check, ChevronRight, Pencil, Plus, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useDeferredLoad } from "@/lib/useDeferredLoad";
 import type { CleaningRoute } from "@/types/route";
@@ -13,6 +13,9 @@ export default function RoutesManager() {
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftName, setDraftName] = useState("");
+  const [renaming, setRenaming] = useState(false);
 
   const load = useCallback(async () => {
     const supabase = createClient();
@@ -44,6 +47,43 @@ export default function RoutesManager() {
     }
     setName("");
     await load();
+  }
+
+  function startRename(route: CleaningRoute) {
+    setEditingId(route.id);
+    setDraftName(route.name);
+    setError(null);
+  }
+
+  function cancelRename() {
+    setEditingId(null);
+    setDraftName("");
+  }
+
+  async function saveRename(e: FormEvent) {
+    e.preventDefault();
+    if (!editingId) return;
+    const next = draftName.trim();
+    if (!next) {
+      setError("El nombre no puede estar vacío");
+      return;
+    }
+    setRenaming(true);
+    setError(null);
+    const supabase = createClient();
+    const { error: updateError } = await supabase
+      .from("routes")
+      .update({ name: next })
+      .eq("id", editingId);
+    setRenaming(false);
+    if (updateError) {
+      setError(updateError.message);
+      return;
+    }
+    setRoutes((prev) =>
+      prev.map((r) => (r.id === editingId ? { ...r, name: next } : r)),
+    );
+    cancelRename();
   }
 
   return (
@@ -82,19 +122,66 @@ export default function RoutesManager() {
       ) : (
         <ul className="flex flex-col gap-2">
           {routes.map((route) => (
-            <li key={route.id}>
-              <Link
-                href={`/admin/routes/${route.id}`}
-                className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-surface px-4 active:bg-background"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium text-foreground">{route.name}</p>
-                  <p className="text-xs text-muted">
-                    {route.status} · {route.scheduled_date ?? "Sin fecha"}
-                  </p>
+            <li
+              key={route.id}
+              className="rounded-2xl border border-border bg-surface"
+            >
+              {editingId === route.id ? (
+                <form
+                  onSubmit={saveRename}
+                  className="flex min-h-14 items-center gap-2 px-3 py-2"
+                >
+                  <input
+                    autoFocus
+                    required
+                    value={draftName}
+                    onChange={(e) => setDraftName(e.target.value)}
+                    aria-label="Nuevo nombre de la ruta"
+                    className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-base outline-none focus:border-brand"
+                  />
+                  <button
+                    type="submit"
+                    disabled={renaming}
+                    aria-label="Guardar nombre"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-white disabled:opacity-60"
+                  >
+                    <Check className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cancelRename}
+                    aria-label="Cancelar"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border text-muted"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </form>
+              ) : (
+                <div className="flex min-h-14 items-center gap-1 pr-2">
+                  <Link
+                    href={`/admin/routes/${route.id}`}
+                    className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-4 active:bg-background"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-foreground">
+                        {route.name}
+                      </p>
+                      <p className="text-xs text-muted">
+                        {route.status} · {route.scheduled_date ?? "Sin fecha"}
+                      </p>
+                    </div>
+                    <ChevronRight className="h-5 w-5 shrink-0 text-muted" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => startRename(route)}
+                    aria-label={`Renombrar ${route.name}`}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-background hover:text-foreground"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
                 </div>
-                <ChevronRight className="h-5 w-5 text-muted" />
-              </Link>
+              )}
             </li>
           ))}
         </ul>

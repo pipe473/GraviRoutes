@@ -5,11 +5,12 @@ import DemoAdminApp from "@/components/demo/DemoAdminApp";
 import SignOutButton from "@/components/auth/SignOutButton";
 import ThemeToggle from "@/components/theme/ThemeToggle";
 import Link from "next/link";
-import { LayoutDashboard, Truck, Route, Timer } from "lucide-react";
+import { LayoutDashboard, Truck, Users, Route, Timer } from "lucide-react";
 
 const links = [
   { href: "/admin", label: "Panel", icon: LayoutDashboard },
   { href: "/admin/vehicles", label: "Vehículos", icon: Truck },
+  { href: "/admin/drivers", label: "Conductores", icon: Users },
   { href: "/admin/routes", label: "Rutas", icon: Route },
   { href: "/admin/sessions", label: "Tiempos", icon: Timer },
 ];

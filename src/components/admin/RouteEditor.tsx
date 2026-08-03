@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  Check,
   ChevronDown,
   ChevronUp,
+  Pencil,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import AddressSearch from "@/components/itinerary/AddressSearch";
@@ -40,6 +43,9 @@ export default function RouteEditor({ routeId }: Props) {
   const [saving, setSaving] = useState(false);
   const [optimizing, setOptimizing] = useState(false);
   const [optimizeInfo, setOptimizeInfo] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState(false);
+  const [draftName, setDraftName] = useState("");
+  const [renaming, setRenaming] = useState(false);
 
   const load = useCallback(async () => {
     const supabase = createClient();
@@ -169,6 +175,29 @@ export default function RouteEditor({ routeId }: Props) {
     await load();
   }
 
+  async function saveRouteName(e: FormEvent) {
+    e.preventDefault();
+    const next = draftName.trim();
+    if (!next) {
+      setError("El nombre no puede estar vacío");
+      return;
+    }
+    setRenaming(true);
+    setError(null);
+    const supabase = createClient();
+    const { error: updateError } = await supabase
+      .from("routes")
+      .update({ name: next })
+      .eq("id", routeId);
+    setRenaming(false);
+    if (updateError) {
+      setError(updateError.message);
+      return;
+    }
+    setRoute((prev) => (prev ? { ...prev, name: next } : prev));
+    setEditingName(false);
+  }
+
   async function saveAssignment() {
     if (!vehicleId || !driverId) {
       setError("Selecciona vehículo y conductor");
@@ -223,8 +252,52 @@ export default function RouteEditor({ routeId }: Props) {
       </Link>
 
       <div>
-        <h2 className="text-lg font-semibold text-foreground">{route.name}</h2>
-        <p className="text-xs text-muted">
+        {editingName ? (
+          <form onSubmit={saveRouteName} className="flex items-center gap-2">
+            <input
+              autoFocus
+              required
+              value={draftName}
+              onChange={(e) => setDraftName(e.target.value)}
+              aria-label="Nombre de la ruta"
+              className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-lg font-semibold outline-none focus:border-brand"
+            />
+            <button
+              type="submit"
+              disabled={renaming}
+              aria-label="Guardar nombre"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-white disabled:opacity-60"
+            >
+              <Check className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditingName(false)}
+              aria-label="Cancelar"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border text-muted"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </form>
+        ) : (
+          <div className="flex items-center gap-2">
+            <h2 className="min-w-0 flex-1 text-lg font-semibold text-foreground">
+              {route.name}
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                setDraftName(route.name);
+                setEditingName(true);
+              }}
+              aria-label="Renombrar ruta"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-background hover:text-foreground"
+            >
+              <Pencil className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+        <p className="mt-1 text-xs text-muted">
           {route.scheduled_date ?? "Sin fecha"} · estado {route.status}
         </p>
       </div>
@@ -278,8 +351,11 @@ export default function RouteEditor({ routeId }: Props) {
           </select>
           {drivers.length === 0 && (
             <p className="text-xs text-[var(--warning-fg)]">
-              No hay perfiles con rol driver. Crea usuarios en Supabase Auth y
-              pon <code className="font-mono">role=driver</code> en profiles.
+              No hay conductores.{" "}
+              <Link href="/admin/drivers" className="font-medium underline">
+                Añádelos en Conductores
+              </Link>
+              .
             </p>
           )}
           <button
