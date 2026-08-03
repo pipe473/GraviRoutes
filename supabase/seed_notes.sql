@@ -6,6 +6,7 @@
 -- 2) 20260803120000_driver_finish_route.sql
 -- 3) 20260803160000_route_schedule_weekdays.sql
 -- 4) 20260803163000_route_approx_times.sql
+-- 5) 20260803170000_profile_email.sql
 
 -- Los conductores se crean desde la app (Admin → Conductores) con service role.
 -- Alternativa manual: crear usuario en Auth y:

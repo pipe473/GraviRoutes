@@ -62,7 +62,7 @@ export default function RouteEditor({ routeId }: Props) {
       routeRes,
       stopsRes,
       vehiclesRes,
-      driversRes,
+      driversApi,
       assignmentRes,
     ] = await Promise.all([
       supabase.from("routes").select("*").eq("id", routeId).maybeSingle(),
@@ -72,7 +72,13 @@ export default function RouteEditor({ routeId }: Props) {
         .eq("route_id", routeId)
         .order("sort_order"),
       supabase.from("vehicles").select("*").eq("active", true).order("name"),
-      supabase.from("profiles").select("*").eq("role", "driver").order("display_name"),
+      fetch("/api/admin/drivers").then(async (res) => {
+        const body = (await res.json()) as {
+          drivers?: Profile[];
+          error?: string;
+        };
+        return { ok: res.ok, body };
+      }),
       supabase
         .from("assignments")
         .select("*")
@@ -96,7 +102,12 @@ export default function RouteEditor({ routeId }: Props) {
     );
     setStops((stopsRes.data as RouteStop[]) ?? []);
     setVehicles((vehiclesRes.data as Vehicle[]) ?? []);
-    setDrivers((driversRes.data as Profile[]) ?? []);
+    if (driversApi.ok) {
+      setDrivers(driversApi.body.drivers ?? []);
+    } else {
+      setDrivers([]);
+      if (driversApi.body.error) setError(driversApi.body.error);
+    }
     const a = (assignmentRes.data as Assignment) ?? null;
     setAssignment(a);
     if (a) {
@@ -466,6 +477,7 @@ export default function RouteEditor({ routeId }: Props) {
             {drivers.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.display_name || d.id.slice(0, 8)}
+                {d.email ? ` · ${d.email}` : ""}
               </option>
             ))}
           </select>

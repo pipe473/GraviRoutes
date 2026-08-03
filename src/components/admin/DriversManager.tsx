@@ -21,15 +21,25 @@ export default function DriversManager() {
   const [draftName, setDraftName] = useState("");
 
   const load = useCallback(async () => {
-    const supabase = createClient();
-    const { data, error: qError } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("role", "driver")
-      .order("display_name", { ascending: true });
-    if (qError) setError(qError.message);
-    else setDrivers((data as Profile[]) ?? []);
-    setLoading(false);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/drivers");
+      const body = (await res.json()) as {
+        drivers?: Profile[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setError(body.error ?? "No se pudieron cargar los conductores");
+        setDrivers([]);
+      } else {
+        setDrivers(body.drivers ?? []);
+      }
+    } catch {
+      setError("Error de red al cargar conductores");
+      setDrivers([]);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useDeferredLoad(load, [load]);
@@ -190,7 +200,9 @@ export default function DriversManager() {
                     <p className="font-medium text-foreground">
                       {d.display_name || t("noName")}
                     </p>
-                    <p className="truncate text-xs text-muted">{d.id}</p>
+                    <p className="truncate text-xs text-muted">
+                      {d.email || "Sin email"}
+                    </p>
                   </div>
                   <button
                     type="button"

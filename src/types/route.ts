@@ -8,6 +8,7 @@ export type Profile = {
   id: string;
   role: UserRole;
   display_name: string;
+  email: string | null;
   created_at: string;
 };
 
